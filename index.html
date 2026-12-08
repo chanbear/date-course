@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 데이트 코스</title>
+<meta name="claude:search" content="데이트 코스 일곱 개를 지하철 승차권처럼 보여 주는 모바일 페이지. 코스를 고르면 몇 시에 어디로 가는지, 갈아탈 노선, 예약할 곳, 지도 검색 링크가 전광판 같은 시간표로 나온다. 예약 체크리스트와 비 올 때 대안도 있다. 승차권, 여행 일정표, 데이트 플래너와 비슷하다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Mono:wght@500;700&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* layout: 승차권 한 장(요약) → 예약 체크 → 전광판 시간표. 노선 이름은 실제 노선 색 뱃지로 */
+:root {
+  --bg: #e9ecef;
+  --ticket: #ffffff;
+  --ink: #14181d;
+  --muted: #5d6670;
+  --line: #d3d8de;
+  --accent: #1d3a8a;
+  --board: #16191d;
+  --board-ink: #ffb31a;
+  --display: "Do Hyeon", "IBM Plex Sans KR", sans-serif;
+  --body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1215; --ticket: #1b2026; --ink: #eef1f4; --muted: #a2acb6; --line: #2f3740;
+    --accent: #8fb0ff; --board: #07090b; --board-ink: #ffbf3d; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1215; --ticket: #1b2026; --ink: #eef1f4; --muted: #a2acb6; --line: #2f3740;
+  --accent: #8fb0ff; --board: #07090b; --board-ink: #ffbf3d; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.6; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.wrap { max-width: 680px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 22px; }
+
+header { display: grid; gap: 4px; }
+.eyebrow { font-family: var(--mono); font-size: 13px; letter-spacing: .08em; color: var(--muted); }
+header h1 { font-family: var(--display); font-weight: 400; font-size: 38px; line-height: 1.15; margin: 0; }
+header p { margin: 0; color: var(--muted); }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scroll-snap-type: x mandatory; }
+.chip { scroll-snap-align: start; flex: 0 0 auto; display: flex; gap: 8px; align-items: center; cursor: pointer;
+  border: 2px solid var(--line); background: var(--ticket); color: var(--ink); border-radius: 999px; padding: 5px 14px 5px 5px; font: inherit; font-weight: 600; }
+.chip b { font-family: var(--mono); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--line); color: var(--ink); font-size: 14px; }
+.chip[aria-selected="true"] { border-color: var(--ink); }
+.chip[aria-selected="true"] b { background: var(--ink); color: var(--ticket); }
+
+/* 승차권 */
+.ticket { position: relative; display: grid; grid-template-columns: 92px 1fr; background: var(--ticket); border-radius: 14px; box-shadow: 0 1px 0 var(--line), 0 8px 24px rgb(0 0 0 / .06); }
+.stub { display: grid; align-content: center; justify-items: center; gap: 2px; padding: 16px 8px; border-right: 2px dashed var(--line); }
+.stub .letter { font-family: var(--mono); font-weight: 700; font-size: 44px; line-height: 1; }
+.stub small { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: .1em; }
+.ticket::before, .ticket::after { content: ""; position: absolute; left: 81px; width: 22px; height: 22px; border-radius: 50%; background: var(--bg); }
+.ticket::before { top: -11px; } .ticket::after { bottom: -11px; }
+.body { padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.body h2 { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.15; margin: 0; }
+.body h2 span { display: block; font-family: var(--body); font-size: 14px; font-weight: 600; color: var(--muted); margin-top: 4px; }
+.body .pick { margin: 0; }
+.fare { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.fare dt { font-size: 12px; color: var(--muted); }
+.fare dd { margin: 0; font-family: var(--mono); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.route { margin: 0; font-size: 15px; line-height: 2; }
+
+/* 노선 뱃지: 서울 지하철 공식 노선 색 */
+.ln { display: inline-block; padding: 0 8px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 13px; line-height: 1.7; white-space: nowrap; vertical-align: 1px; }
+.l1 { background: #0052a4; } .l2 { background: #00a84d; } .l3 { background: #ef7c1c; } .l4 { background: #00a5de; }
+.l5 { background: #996cac; } .l9 { background: #bdb092; color: #14181d; } .lsb { background: #f5a200; color: #14181d; }
+
+section h3 { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 0 0 10px; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.checks label { display: flex; gap: 10px; align-items: flex-start; background: var(--ticket); border-radius: 10px; padding: 10px 12px; cursor: pointer; border-left: 4px solid var(--ink); }
+.checks input { margin-top: 5px; accent-color: var(--ink); width: 18px; height: 18px; flex: 0 0 auto; }
+.checks input:checked + span { color: var(--muted); text-decoration: line-through; }
+
+/* 전광판 시간표 */
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.stop { display: grid; grid-template-columns: 84px 1fr; background: var(--ticket); border-radius: 12px; overflow: hidden; }
+.time { background: var(--board); color: var(--board-ink); font-family: var(--mono); font-weight: 700; font-size: 20px; padding: 14px 6px; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.time small { display: block; font-size: 12px; font-weight: 500; opacity: .75; }
+.card { padding: 12px 14px 14px; min-width: 0; }
+.kind { font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
+.stop.key .kind { color: var(--accent); }
+.stop.key { box-shadow: inset 0 0 0 2px var(--accent); }
+.stop.move { background: transparent; box-shadow: inset 0 0 0 2px var(--line); }
+.stop.move .time { background: transparent; color: var(--muted); }
+.card h4 { margin: 2px 0 4px; font-size: 18px; font-weight: 700; }
+.card p { margin: 0 0 4px; }
+.row { display: grid; grid-template-columns: 52px 1fr; gap: 8px; font-size: 15px; margin-top: 6px; line-height: 1.8; }
+.row > span:first-child { color: var(--muted); font-size: 13px; padding-top: 2px; }
+.badge { font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.badge.need { background: var(--ink); color: var(--ticket); }
+.badge.walk { border: 1px solid var(--line); color: var(--muted); }
+.map { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+.map:hover { border-color: var(--accent); }
+.rain { background: var(--ticket); border-radius: 12px; padding: 12px 14px; margin: 0; border: 2px dashed var(--line); }
+footer { color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
+footer p { margin: 0; }
+@media (max-width: 400px) {
+  .ticket { grid-template-columns: 72px 1fr; } .ticket::before, .ticket::after { left: 61px; }
+  .stub .letter { font-size: 36px; } .stop { grid-template-columns: 70px 1fr; } .time { font-size: 17px; }
+}
+@media (prefers-reduced-motion: no-preference) { .chip { transition: border-color .15s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">ANSAN 11:30 출발 · 7 COURSES</span>
+    <h1>우리 데이트 코스</h1>
+    <p>마음에 드는 동네를 골라 보세요. 어느 코스든 반지 만들기가 들어가 있어요.</p>
+  </header>
+
+  <nav class="chips" role="tablist" aria-label="코스 고르기" id="chips"></nav>
+
+  <main id="course" aria-live="polite"></main>
+
+  <footer>
+    <p>이동 시간은 안산 중앙역에서 대중교통으로 갈 때의 대략적인 값이에요. 나가기 전에 네이버 지도 길찾기로 한 번 더 확인해요.</p>
+    <p>가게 이름은 일부러 비워 뒀어요. 지도 버튼을 누르면 그 동네 검색 결과가 나오니까 같이 보고 고르면 돼요.</p>
+  </footer>
+</div>
+
+<script>
+const M = q => "https://map.naver.com/p/search/" + encodeURIComponent(q);
+
+const COURSES = [
+ { id:"a", name:"성수", tag:"팝업 + 서울숲", travel:"1h 30m", back:"21:00", home:"22:30",
+   pick:"팝업스토어가 제일 많은 동네예요. 하루를 꽉 채우고 싶은 날에 좋아요.",
+   route:"중앙역 4호선(당고개·진접 방면) → 사당 환승 → 2호선(잠실 방면) → 성수역",
+   rain:"서울숲 산책 대신 성수 실내 팝업이나 전시를 하나 더 보고, 네컷사진은 성수역 근처에서 찍어요.",
+   stops:[
+    {t:"11:30", e:"13:00", k:"이동", title:"안산 → 성수역", how:"중앙역 4호선 → 사당에서 2호선 갈아타기 → 성수역 하차. 2호선은 '잠실 방면'을 타요.", move:1},
+    {t:"13:00", e:"13:50", k:"점심", title:"성수 점심", desc:"오후가 길어서 가볍게 먹어요. 파스타는 저녁에 먹으니까 한식·덮밥류 추천.", how:"성수역에서 걸어서 5분 안쪽", book:"예약 없이 가도 돼요. 웨이팅이 길면 테이블링 앱으로 원격 줄서기", q:"성수역 점심"},
+    {t:"14:00", e:"14:50", k:"활동", title:"팝업스토어 구경", desc:"연무장길 따라 팝업이 줄지어 있어요. 두세 곳 들르기.", how:"성수역 3·4번 출구에서 연무장길까지 걸어서 7분", book:"대부분 현장 입장. 인기 팝업은 인스타그램 공지로 사전 예약을 받으니 전날 확인", q:"성수 팝업스토어"},
+    {t:"15:00", e:"17:00", k:"반지", title:"반지 만들기", desc:"커플링을 직접 두드리고 각인까지 해요. 두 시간 넉넉히 잡았어요.", how:"성수역 일대 공방, 연무장길에서 걸어서 10분 안쪽", book:"네이버 지도에서 공방 검색 → '예약' 버튼(네이버 예약). 주말은 1~2주 전에 잡기", need:1, key:1, q:"성수 반지공방"},
+    {t:"17:10", e:"18:00", k:"카페", title:"성수 카페", desc:"공장을 개조한 큰 카페가 많아서 사진이 잘 나와요.", how:"공방에서 걸어서 이동", book:"예약 없이 방문", q:"성수 대형카페"},
+    {t:"18:10", e:"19:30", k:"저녁", title:"파스타·스테이크 저녁", how:"성수역 ~ 서울숲 사이, 걸어서 10분 안쪽", book:"캐치테이블 앱 또는 네이버 예약. 주말 저녁은 일주일 전에", need:1, key:1, q:"성수 파스타"},
+    {t:"19:40", e:"20:40", k:"야간", title:"서울숲 산책 + 네컷사진", desc:"저녁 먹고 소화시키며 걷기 좋아요. 끝나고 네컷사진 한 장.", how:"성수역에서 걸어서 15분, 또는 수인분당선 서울숲역 바로 앞", book:"예약 필요 없음", walk:1, q:"서울숲"},
+    {t:"21:00", e:"22:30", k:"이동", title:"성수 → 안산", how:"성수역 2호선 → 사당 환승 → 4호선(오이도 방면) → 중앙역", move:1}
+   ]},
+ { id:"b", name:"홍대·연남", tag:"게임 + 하이디라오", travel:"1h 20m", back:"21:30", home:"22:50",
+   pick:"할 거리가 제일 많은 코스예요. 하이디라오를 넣기도 쉬워요.",
+   route:"중앙역 4호선 → 금정 환승 → 1호선(서울역 방면) → 신도림 환승 → 2호선(당산·홍대 방면) → 홍대입구역",
+   rain:"경의선숲길 대신 연남동 실내 소품샵을 돌고, 방탈출은 원래 실내라 그대로 가요.",
+   stops:[
+    {t:"11:30", e:"12:50", k:"이동", title:"안산 → 홍대입구역", how:"중앙역 4호선 → 금정에서 1호선 → 신도림에서 2호선 → 홍대입구역", move:1},
+    {t:"12:50", e:"13:45", k:"점심", title:"홍대 점심", desc:"저녁이 훠궈라서 점심은 가볍게.", how:"홍대입구역 9번 출구 쪽, 걸어서 5분", book:"예약 없이 방문", q:"홍대입구 점심"},
+    {t:"14:00", e:"16:00", k:"반지", title:"반지 만들기", desc:"커플링을 직접 만들고 각인해요.", how:"홍대·합정 일대 공방, 역에서 걸어서 10분 안쪽", book:"네이버 예약. 주말은 1~2주 전에", need:1, key:1, q:"홍대 반지공방"},
+    {t:"16:15", e:"17:15", k:"활동", title:"방탈출 또는 보드게임", desc:"둘이서 하기 좋은 테마로 골라요. 보드게임 카페는 예약 없이도 돼요.", how:"홍대입구역 일대, 걸어서 5~10분", book:"방탈출은 각 업체 홈페이지나 네이버 예약에서 시간 지정. 보드게임 카페는 현장", need:1, q:"홍대 방탈출"},
+    {t:"17:15", e:"17:20", k:"줄서기", title:"하이디라오 대기 등록", desc:"이때 미리 줄을 서 두면 카페 다녀오는 동안 차례가 와요.", how:"매장에서 등록하거나, 네이버 지도에서 지점을 찾아 '줄서기' 버튼이 있으면 그걸로", book:"주말 저녁은 1시간 넘게 기다릴 수 있어요", q:"하이디라오 홍대"},
+    {t:"17:30", e:"18:20", k:"카페", title:"연남동 카페", desc:"주택을 고친 카페가 많아서 분위기 좋아요.", how:"홍대입구역 3번 출구 → 연남동 방향 걸어서 10분", book:"예약 없이 방문", q:"연남동 카페"},
+    {t:"18:30", e:"20:00", k:"저녁", title:"하이디라오", desc:"직원이 국수 뽑는 쇼를 해 줘요. 소스 바에서 소스 직접 만들기.", how:"연남동에서 홍대입구역 쪽으로 걸어서 10~15분", book:"위에서 걸어 둔 줄서기로 입장. 지점 위치는 지도에서 다시 확인", need:1, key:1, q:"하이디라오 홍대"},
+    {t:"20:00", e:"21:15", k:"야간", title:"경의선숲길 산책 + 네컷사진", how:"홍대입구역 3번 출구 바로 앞부터 숲길이 이어져요", book:"예약 필요 없음", walk:1, q:"경의선숲길 연남동"},
+    {t:"21:30", e:"22:50", k:"이동", title:"홍대 → 안산", how:"홍대입구역 2호선 → 신도림 1호선 → 금정 4호선 → 중앙역", move:1}
+   ]},
+ { id:"c", name:"잠실", tag:"볼링 + 석촌호수", travel:"1h 20m", back:"20:40", home:"22:00",
+   pick:"거의 다 실내라 날씨 걱정이 없어요. 야경은 석촌호수가 맡아요.",
+   route:"중앙역 4호선 → 사당 환승 → 2호선(잠실 방면) → 잠실역",
+   rain:"석촌호수 대신 롯데월드타워 서울스카이 전망대로 바꿔요(사전 예매).",
+   stops:[
+    {t:"11:30", e:"12:50", k:"이동", title:"안산 → 잠실역", how:"중앙역 4호선 → 사당에서 2호선(잠실 방면) → 잠실역", move:1},
+    {t:"13:00", e:"13:50", k:"점심", title:"롯데월드몰 점심", how:"잠실역 지하에서 롯데월드몰로 바로 연결", book:"예약 없이 방문", q:"롯데월드몰 맛집"},
+    {t:"14:00", e:"15:30", k:"활동", title:"볼링 또는 실내 게임장", desc:"내기 하나 걸고 치면 더 재밌어요.", how:"잠실역 일대 볼링장, 걸어서 10분 안쪽", book:"대부분 현장 접수. 주말 오후엔 대기가 있으니 전화로 확인", q:"잠실 볼링장"},
+    {t:"15:40", e:"16:00", k:"이동", title:"송리단길로 이동", how:"잠실역에서 석촌호수 동호를 따라 걸어서 15~20분. 9호선 송파나루역에서 가까워요", move:1},
+    {t:"16:00", e:"18:00", k:"반지", title:"반지 만들기", how:"송리단길 일대 공방", book:"네이버 예약. 주말은 1~2주 전에", need:1, key:1, q:"송리단길 반지공방"},
+    {t:"18:10", e:"19:30", k:"저녁", title:"송리단길 양식", desc:"파스타나 리조또가 맛있는 작은 가게가 많아요.", how:"공방에서 걸어서 이동", book:"캐치테이블 또는 네이버 예약", need:1, key:1, q:"송리단길 파스타"},
+    {t:"19:40", e:"20:30", k:"야간", title:"석촌호수 야경 산책", desc:"호수에 롯데월드타워 불빛이 비쳐요. 한 바퀴 2.5km 정도.", how:"송리단길에서 걸어서 5분", book:"예약 필요 없음", walk:1, q:"석촌호수"},
+    {t:"20:40", e:"22:00", k:"이동", title:"잠실 → 안산", how:"잠실역 2호선 → 사당 환승 → 4호선 → 중앙역", move:1}
+   ]},
+ { id:"d", name:"강남", tag:"방탈출 + 하이디라오", travel:"1h 15m", back:"21:15", home:"22:30",
+   pick:"한 동네에서 걸어서 다 해결돼요. 야경은 약한 대신 먹고 노는 게 강해요.",
+   route:"중앙역 4호선 → 사당 환승 → 2호선(강남 방면) → 강남역",
+   rain:"원래 거의 다 실내라 바꿀 게 없어요.",
+   stops:[
+    {t:"11:30", e:"12:45", k:"이동", title:"안산 → 강남역", how:"중앙역 4호선 → 사당에서 2호선 → 강남역", move:1},
+    {t:"12:50", e:"13:45", k:"점심", title:"강남역 점심", how:"강남역 10·11번 출구 쪽 골목", book:"예약 없이 방문", q:"강남역 점심"},
+    {t:"14:00", e:"16:00", k:"반지", title:"반지 만들기", how:"강남·신논현 일대 공방, 걸어서 10분 안쪽", book:"네이버 예약. 주말은 1~2주 전에", need:1, key:1, q:"강남역 반지공방"},
+    {t:"16:15", e:"17:30", k:"활동", title:"방탈출 또는 VR 게임", desc:"강남역은 방탈출 카페가 정말 많아요. 공포 테마는 둘 다 괜찮을 때만.", how:"강남역 일대, 걸어서 5~10분", book:"각 업체 홈페이지나 네이버 예약에서 시간 지정", need:1, q:"강남역 방탈출"},
+    {t:"17:30", e:"17:35", k:"줄서기", title:"하이디라오 대기 등록", how:"매장에서 등록하거나 네이버 지도에서 '줄서기' 버튼 확인", book:"주말 저녁은 1시간 넘게 기다릴 수 있어요", q:"하이디라오 강남"},
+    {t:"17:40", e:"18:30", k:"카페", title:"강남 카페", desc:"루프탑이나 통창 있는 곳으로 골라요.", how:"강남역에서 신논현 쪽으로 걸어서 10분", book:"예약 없이 방문", q:"신논현 카페"},
+    {t:"18:40", e:"20:10", k:"저녁", title:"하이디라오 강남", how:"카페에서 걸어서 이동", book:"위에서 걸어 둔 줄서기로 입장. 지점 위치는 지도에서 다시 확인", need:1, key:1, q:"하이디라오 강남"},
+    {t:"20:15", e:"21:00", k:"야간", title:"강남대로 산책 + 네컷사진", how:"강남역 ~ 신논현역 사이 거리", book:"예약 필요 없음", walk:1, q:"강남역 인생네컷"},
+    {t:"21:15", e:"22:30", k:"이동", title:"강남 → 안산", how:"강남역 2호선 → 사당 환승 → 4호선 → 중앙역", move:1}
+   ]},
+ { id:"e", name:"익선동·을지로", tag:"한옥 카페 + 청계천", travel:"1h 30m", back:"21:00", home:"22:30",
+   pick:"사진이 제일 예쁘게 나오는 코스예요. 주말엔 사람이 많아요.",
+   route:"중앙역 4호선(당고개·진접 방면) → 충무로 환승 → 3호선(구파발 방면) → 종로3가역",
+   rain:"청계천 대신 을지로 실내 바에서 한 잔, 또는 인사동 쌈지길 실내를 더 돌아요.",
+   stops:[
+    {t:"11:30", e:"13:00", k:"이동", title:"안산 → 종로3가역", how:"중앙역 4호선 → 충무로에서 3호선(구파발 방면) 두 정거장 → 종로3가역", move:1},
+    {t:"13:00", e:"13:50", k:"점심", title:"익선동 점심", how:"종로3가역 4·6번 출구에서 걸어서 3분", book:"웨이팅이 길면 테이블링으로 원격 줄서기", q:"익선동 점심"},
+    {t:"14:00", e:"16:00", k:"반지", title:"반지 만들기", how:"익선동·종로 일대 공방", book:"네이버 예약. 주말은 1~2주 전에", need:1, key:1, q:"익선동 반지공방"},
+    {t:"16:15", e:"17:15", k:"활동", title:"인사동 쌈지길 구경", desc:"공예품 가게와 체험 공방이 모여 있어요. 원하면 작은 체험 하나 추가.", how:"익선동에서 걸어서 10분", book:"구경은 예약 필요 없음. 체험은 가게마다 현장 접수", walk:1, q:"인사동 쌈지길"},
+    {t:"17:25", e:"18:15", k:"카페", title:"익선동 한옥 카페", desc:"한옥 마당이 있는 카페가 많아서 사진 맛집이에요.", how:"쌈지길에서 걸어서 10분", book:"예약 없이 방문", q:"익선동 한옥카페"},
+    {t:"18:30", e:"19:50", k:"저녁", title:"을지로 양식", how:"종로3가에서 을지로3가 쪽으로 걸어서 10분", book:"캐치테이블 또는 네이버 예약", need:1, key:1, q:"을지로 파스타"},
+    {t:"20:00", e:"20:50", k:"야간", title:"청계천 야경 산책", desc:"물길 따라 조명이 켜져서 걷기 좋아요.", how:"을지로3가에서 북쪽으로 걸어서 5분", book:"예약 필요 없음", walk:1, q:"청계천"},
+    {t:"21:00", e:"22:30", k:"이동", title:"을지로 → 안산", how:"을지로3가역 3호선 → 충무로 환승 → 4호선(오이도 방면) → 중앙역", move:1}
+   ]},
+ { id:"f", name:"여의도·문래", tag:"더현대 + 한강", travel:"1h 15m", back:"21:00", home:"22:20",
+   pick:"한강 야경이 핵심이에요. 날씨 좋은 봄·가을에 제일 좋아요.",
+   route:"중앙역 4호선 → 금정 환승 → 1호선(서울역 방면) → 신길 환승 → 5호선 → 여의도역",
+   rain:"한강공원 대신 더현대 서울 실내를 더 보거나, 문래 카페에서 한 곳 더 쉬어요.",
+   stops:[
+    {t:"11:30", e:"12:45", k:"이동", title:"안산 → 여의도역", how:"중앙역 4호선 → 금정에서 1호선 → 신길에서 5호선 한 정거장 → 여의도역", move:1},
+    {t:"12:50", e:"13:45", k:"점심", title:"더현대 서울 점심", how:"여의도역 3번 출구에서 걸어서 5분", book:"예약 없이 방문", q:"더현대 서울"},
+    {t:"13:45", e:"15:10", k:"활동", title:"더현대 팝업스토어", desc:"층마다 팝업이 바뀌어요. 실내 정원도 같이 구경.", how:"점심 먹은 건물 안", book:"대부분 현장 대기 등록. 인기 팝업은 더현대 앱이나 인스타그램에서 사전 예약", q:"더현대 서울 팝업"},
+    {t:"15:15", e:"15:50", k:"이동", title:"문래창작촌으로", how:"택시 15분, 또는 여의도역 5호선 → 영등포구청 환승 2호선 → 문래역", move:1},
+    {t:"16:00", e:"18:00", k:"반지", title:"반지 만들기", desc:"철공소 골목 사이 공방이라 분위기가 독특해요.", how:"문래역 7번 출구에서 걸어서 5~10분", book:"네이버 예약. 주말은 1~2주 전에", need:1, key:1, q:"문래 반지공방"},
+    {t:"18:10", e:"19:30", k:"저녁", title:"문래 양식", how:"공방에서 걸어서 이동", book:"캐치테이블 또는 네이버 예약", need:1, key:1, q:"문래 파스타"},
+    {t:"19:40", e:"20:50", k:"야간", title:"여의도 한강공원 야경", desc:"강 건너 불빛 보면서 걷거나 앉아서 쉬기. 편의점 라면도 한 그릇.", how:"택시 15분, 내려서 바로", book:"예약 필요 없음", walk:1, q:"여의도한강공원"},
+    {t:"21:00", e:"22:20", k:"이동", title:"여의도 → 안산", how:"여의나루역 5호선 → 신길 환승 1호선 → 금정 환승 4호선 → 중앙역", move:1}
+   ]},
+ { id:"g", name:"수원 행궁동", tag:"이동 제일 짧음", travel:"45m", back:"21:00", home:"21:50",
+   pick:"이동이 가장 짧아서 덜 피곤해요. 귀가도 여유 있어요. 밤에 보는 수원화성이 예뻐요.",
+   route:"중앙역 수인분당선(수원 방면) → 수원역 → 버스 또는 택시로 행궁동",
+   rain:"화성 성곽 산책과 플라잉수원 대신 행궁동 실내 공방 체험이나 소품샵을 돌아요.",
+   stops:[
+    {t:"11:30", e:"12:20", k:"이동", title:"안산 → 행궁동", how:"중앙역 수인분당선(수원 방면) → 수원역(약 30분) → 택시 15분 또는 버스로 팔달문·행궁동 정류장", move:1},
+    {t:"12:25", e:"13:20", k:"점심", title:"행궁동 점심", how:"행궁동 골목, 걸어서 이동", book:"예약 없이 방문", q:"행궁동 점심"},
+    {t:"13:30", e:"15:30", k:"반지", title:"반지 만들기", desc:"행궁동은 공방 골목이라 고를 곳이 많아요.", how:"행궁동 일대 공방", book:"네이버 예약. 주말은 1~2주 전에", need:1, key:1, q:"행궁동 반지공방"},
+    {t:"15:45", e:"16:45", k:"활동", title:"플라잉수원 또는 화성행궁", desc:"플라잉수원은 줄에 매인 열기구라 하늘에서 성곽을 내려다봐요. 바람이 세면 운행을 안 해요.", how:"행궁동에서 걸어서 15분, 또는 택시 5분", book:"현장 발권. 당일 운행 여부는 플라잉수원 공식 안내에서 확인", q:"플라잉수원"},
+    {t:"16:55", e:"17:45", k:"카페", title:"행궁동 카페", desc:"성곽이 보이는 루프탑 카페를 찾아보세요.", how:"걸어서 이동", book:"예약 없이 방문", q:"행궁동 루프탑 카페"},
+    {t:"18:00", e:"19:20", k:"저녁", title:"행궁동 양식", how:"걸어서 이동", book:"캐치테이블 또는 네이버 예약", need:1, key:1, q:"행궁동 파스타"},
+    {t:"19:30", e:"20:40", k:"야간", title:"방화수류정 야경 + 네컷사진", desc:"성곽에 조명이 켜지고 연못에 비쳐요. 돗자리 펴고 앉아 있는 사람도 많아요.", how:"행궁동에서 화서문·장안문 쪽 성곽길 따라 걸어서 15분", book:"예약 필요 없음", walk:1, q:"방화수류정"},
+    {t:"21:00", e:"21:50", k:"이동", title:"수원 → 안산", how:"택시 또는 버스로 수원역 → 수인분당선(인천 방면) → 중앙역", move:1}
+   ]}
+];
+
+const chips = document.getElementById("chips");
+const main = document.getElementById("course");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const LINE = { "1":"l1", "2":"l2", "3":"l3", "4":"l4", "5":"l5", "9":"l9" };
+const lines = s => esc(s).replace(/수인분당선|([1-59])호선/g, (m, n) => `<span class="ln ${n ? LINE[n] : "lsb"}">${m}</span>`);
+const load = k => { try { return JSON.parse(localStorage.getItem(k) || "{}"); } catch { return {}; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+chips.innerHTML = COURSES.map(c =>
+  `<button class="chip" role="tab" id="tab-${c.id}" aria-controls="course" data-id="${c.id}"><b>${c.id.toUpperCase()}</b>${esc(c.name)}</button>`).join("");
+chips.addEventListener("click", e => { const b = e.target.closest(".chip"); if (b) location.hash = b.dataset.id; });
+
+function render() {
+  const c = COURSES.find(x => x.id === location.hash.slice(1)) || COURSES[0];
+  chips.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-selected", b.dataset.id === c.id));
+  const key = "date-checks-" + c.id, done = load(key);
+  const todo = c.stops.filter(s => s.need);
+  main.innerHTML = `
+  <div style="display:grid;gap:24px">
+    <article class="ticket">
+      <div class="stub"><small>COURSE</small><span class="letter">${c.id.toUpperCase()}</span><small>ADMIT 2</small></div>
+      <div class="body">
+        <h2>${esc(c.name)}<span>${esc(c.tag)}</span></h2>
+        <p class="pick">${esc(c.pick)}</p>
+        <dl class="fare">
+          <div><dt>출발 · 안산</dt><dd>11:30</dd></div>
+          <div><dt>가는 시간</dt><dd>${esc(c.travel)}</dd></div>
+          <div><dt>집으로 출발</dt><dd>${esc(c.back)}</dd></div>
+          <div><dt>안산 도착</dt><dd>${esc(c.home)}</dd></div>
+        </dl>
+        <p class="route">${lines(c.route)}</p>
+      </div>
+    </article>
+    <section>
+      <h3>미리 예약할 것 ${todo.length}개</h3>
+      <ul class="checks">${todo.map((s, i) => `<li><label for="ck-${c.id}-${i}"><input type="checkbox" id="ck-${c.id}-${i}" data-i="${i}" ${done[i] ? "checked" : ""}><span><b>${esc(s.title)}</b> · ${esc(s.book)}</span></label></li>`).join("")}</ul>
+    </section>
+    <section>
+      <h3>시간표</h3>
+      <ol class="timeline">${c.stops.map(s => `
+        <li class="stop ${s.key ? "key" : ""} ${s.move ? "move" : ""}">
+          <div class="time">${s.t}<small>~${s.e}</small></div>
+          <div class="card">
+            <span class="kind">${esc(s.k)}</span>
+            <h4>${esc(s.title)}</h4>
+            ${s.desc ? `<p>${esc(s.desc)}</p>` : ""}
+            <div class="row"><span>가는 법</span><span>${lines(s.how)}</span></div>
+            ${s.book ? `<div class="row"><span>예약</span><span>${s.need ? '<span class="badge need">예약 필요</span>' : s.walk ? '<span class="badge walk">그냥 가요</span>' : ""}${esc(s.book)}</span></div>` : ""}
+            ${s.q ? `<a class="map" href="${M(s.q)}" target="_blank" rel="noopener">네이버 지도에서 '${esc(s.q)}' 보기 ↗</a>` : ""}
+          </div>
+        </li>`).join("")}
+      </ol>
+    </section>
+    <section>
+      <h3>비 오면</h3>
+      <p class="rain">${esc(c.rain)}</p>
+    </section>
+  </div>`;
+  main.querySelectorAll(".checks input").forEach(inp => inp.addEventListener("change", () => {
+    done[inp.dataset.i] = inp.checked; save(key, done);
+  }));
+}
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>
