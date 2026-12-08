@@ -99,6 +99,7 @@ section h3 { font-family: var(--display); font-weight: 400; font-size: 24px; mar
 .badge.need { background: var(--ink); color: var(--ticket); }
 .badge.walk { border: 1px solid var(--line); color: var(--muted); }
 .map { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+.map b { color: var(--muted); font-weight: 600; margin-right: 4px; }
 .map:hover { border-color: var(--accent); }
 .rain { background: var(--ticket); border-radius: 12px; padding: 12px 14px; margin: 0; border: 2px dashed var(--line); }
 footer { color: var(--muted); font-size: 14px; display: grid; gap: 6px; }
@@ -284,7 +285,7 @@ function render() {
             ${s.desc ? `<p>${esc(s.desc)}</p>` : ""}
             <div class="row"><span>가는 법</span><span>${lines(s.how)}</span></div>
             ${s.book ? `<div class="row"><span>예약</span><span>${s.need ? '<span class="badge need">예약 필요</span>' : s.walk ? '<span class="badge walk">그냥 가요</span>' : ""}${esc(s.book)}</span></div>` : ""}
-            ${s.q ? `<a class="map" href="${M(s.q)}" target="_blank" rel="noopener">네이버 지도에서 '${esc(s.q)}' 보기 ↗</a>` : ""}
+            ${s.q ? `<a class="map" href="${M(s.q)}" target="_blank" rel="noopener"><b>네이버 지도</b> ${esc(s.q)}&nbsp;↗</a>` : ""}
           </div>
         </li>`).join("")}
       </ol>
