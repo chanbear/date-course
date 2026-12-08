@@ -122,13 +122,14 @@ section h3 { font-family: var(--display); font-weight: 400; font-size: 25px; mar
 /* 노선도 */
 .metro { list-style: none; margin: 6px 0 0; padding: 0; }
 .metro li { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 12px; }
-.dot { justify-self: center; margin-top: 5px; width: 18px; height: 18px; border-radius: 50%; background: var(--ticket); border: 4px solid var(--c); }
+.st { position: relative; }
+.st::before { content: ""; position: absolute; left: 9px; width: 6px; top: 0; bottom: 0; background: linear-gradient(var(--up) 0 14px, var(--down) 14px 100%); }
+.dot { position: relative; z-index: 1; justify-self: center; margin-top: 5px; width: 18px; height: 18px; border-radius: 50%; background: var(--ticket); border: 4px solid var(--c); }
 .st.xfer .dot { width: 24px; height: 24px; margin-top: 2px; border: 5px solid var(--ink); }
 .st .nmx { font-weight: 700; font-size: 17px; }
 .st .act { display: block; font-size: 14px; color: var(--muted); }
 .st .tip { display: block; font-size: 14px; margin-top: 2px; }
-.seg { padding: 2px 0; }
-.bar { justify-self: center; width: 6px; border-radius: 3px; background: var(--c); min-height: 44px; }
+.bar { justify-self: center; width: 6px; background: var(--c); min-height: 44px; }
 .seg.walk .bar { background: repeating-linear-gradient(var(--muted) 0 6px, transparent 6px 12px); width: 4px; }
 .seg > div { padding: 8px 0 10px; font-size: 15px; }
 .seg b { display: block; }
@@ -324,13 +325,13 @@ function metro(legs) {
   let h = "";
   legs.forEach((g, i) => {
     const c = g.l ? COLOR[g.l] : "var(--muted)";
-    if (i === 0) h += `<li class="st" style="--c:${c}"><span class="dot"></span><div><span class="nmx">${esc(stn(g, g.from))}</span><span class="act">${g.l ? badge(g.l) + " 타기" : esc(g.mode) + " 출발"}</span></div></li>`;
+    if (i === 0) h += `<li class="st" style="--c:${c};--up:transparent;--down:${c}"><span class="dot"></span><div><span class="nmx">${esc(stn(g, g.from))}</span><span class="act">${g.l ? badge(g.l) + " 타기" : esc(g.mode) + " 출발"}</span></div></li>`;
     h += `<li class="seg ${g.l ? "" : "walk"}" style="--c:${c}"><span class="bar"></span><div>` +
       (g.l ? `<b>${esc(g.dir)}</b><span class="meta">${g.n}개 역 · 약 ${g.m}분</span>` : `<b>${esc(g.mode)} 약 ${g.m}분</b>`) +
       (g.note || g.text ? `<span class="meta">${lines(g.note || g.text)}</span>` : "") + `</div></li>`;
     const next = legs[i + 1];
     const act = !next ? "도착" : next.l ? "내려서 갈아타기" : "내리기";
-    h += `<li class="st ${next ? "xfer" : ""}" style="--c:${c}"><span class="dot"></span><div><span class="nmx">${esc(stn(g, g.to))}</span><span class="act">${act}</span>${g.tip ? `<span class="tip">${lines(g.tip)}</span>` : ""}</div></li>`;
+    h += `<li class="st ${next ? "xfer" : ""}" style="--c:${c};--up:${c};--down:${next ? (next.l ? COLOR[next.l] : "var(--muted)") : "transparent"}"><span class="dot"></span><div><span class="nmx">${esc(stn(g, g.to))}</span><span class="act">${act}</span>${g.tip ? `<span class="tip">${lines(g.tip)}</span>` : ""}</div></li>`;
   });
   return `<ol class="metro">${h}</ol>`;
 }
