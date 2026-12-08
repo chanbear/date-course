@@ -249,6 +249,8 @@ chips.addEventListener("click", e => { const b = e.target.closest(".chip"); if (
 function render() {
   const c = COURSES.find(x => x.id === location.hash.slice(1)) || COURSES[0];
   chips.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-selected", b.dataset.id === c.id));
+  const sel = document.getElementById("tab-" + c.id);
+  chips.scrollTo({ left: sel.offsetLeft - chips.offsetLeft - 16 });
   const key = "date-checks-" + c.id, done = load(key);
   const todo = c.stops.filter(s => s.need);
   main.innerHTML = `
